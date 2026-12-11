@@ -1,0 +1,6 @@
+data/
+cookies.txt
+*.db
+*.db-shm
+*.db-wal
+.DS_Store

@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Shortlink · Dashboard</title>
+  <meta name="description" content="A small URL shortener built with Go, SQLite, plain HTML/CSS and Alpine.js." />
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/static/css/app.css" />
+  <script defer src="/static/js/app.js"></script>
+  <script defer src="/static/vendor/alpine.min.js"></script>
+</head>
+<body>
+  <div class="shell" x-data="dashboard()" x-init="load()" x-cloak>
+    <header class="topbar">
+      <a class="brand" href="/">
+        <span class="brand-mark" aria-hidden="true">↗</span>
+        <span>shortlink</span>
+      </a>
+      <div class="topbar-actions">
+        <span class="pill" x-text="links.length === 1 ? '1 link' : links.length + ' links'"></span>
+        <button class="btn btn-ghost" type="button" @click="logout()">Log out</button>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero">
+        <p class="eyebrow">Go · SQLite · Alpine.js</p>
+        <h1>Long URLs,<br /><span class="accent">tiny footprint.</span></h1>
+        <p class="lede">
+          Paste a link, pick a code, and watch the clicks land. Every redirect is recorded
+          with one atomic SQLite statement.
+        </p>
+      </section>
+
+      <section class="stats" aria-label="Overview">
+        <article class="card stat">
+          <span class="stat-label">Links</span>
+          <strong x-text="links.length"></strong>
+          <span class="stat-foot">in your library</span>
+        </article>
+        <article class="card stat">
+          <span class="stat-label">Total clicks</span>
+          <strong x-text="totalClicks.toLocaleString()"></strong>
+          <span class="stat-foot">all time</span>
+        </article>
+        <article class="card stat">
+          <span class="stat-label">Top link</span>
+          <strong class="stat-code" x-text="topLink"></strong>
+          <span class="stat-foot" x-text="topLinkClicks === 0 ? 'no clicks yet' : topLinkClicks + ' clicks'"></span>
+        </article>
+      </section>
+
+      <section class="card composer">
+        <div class="card-head">
+          <h2>Shorten a URL</h2>
+          <p>Leave the alias empty and we generate a random Base62 code for you.</p>
+        </div>
+
+        <form @submit.prevent="create()">
+          <div class="fields">
+            <label class="field">
+              <span>Destination URL</span>
+              <input
+                type="url"
+                name="url"
+                placeholder="https://example.com/a/very/long/path"
+                x-model="form.url"
+                autocomplete="off"
+                required
+              />
+            </label>
+            <label class="field">
+              <span>Custom alias <em>optional</em></span>
+              <div class="input-prefix">
+                <span>/</span>
+                <input
+                  type="text"
+                  name="alias"
+                  placeholder="launch"
+                  x-model="form.alias"
+                  maxlength="32"
+                  autocomplete="off"
+                />
+              </div>
+            </label>
+            <label class="field">
+              <span>Title <em>optional</em></span>
+              <input
+                type="text"
+                name="title"
+                placeholder="Launch page"
+                x-model="form.title"
+                maxlength="120"
+                autocomplete="off"
+              />
+            </label>
+          </div>
+
+          <div class="composer-foot">
+            <p class="hint">Redirects use <code>302 Found</code> so browsers do not cache them.</p>
+            <button class="btn btn-primary" type="submit" :disabled="creating">
+              <span x-text="creating ? 'Creating…' : 'Shorten URL'"></span>
+            </button>
+          </div>
+        </form>
+
+        <p class="alert" role="alert" x-show="error" x-text="error"></p>
+
+        <div class="created" x-show="created">
+          <div>
+            <span class="created-label">Your short link</span>
+            <a class="created-url" :href="created?.short_url" target="_blank" rel="noopener" x-text="created?.short_url"></a>
+          </div>
+          <button class="btn btn-small" type="button" @click="copy(created.short_url)">Copy</button>
+        </div>
+      </section>
+
+      <section class="links">
+        <div class="section-head">
+          <div>
+            <h2>Your links</h2>
+            <p class="hint" x-text="filtered.length + ' of ' + links.length + ' shown'"></p>
+          </div>
+          <label class="search">
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"></circle>
+              <path d="m16.5 16.5 4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>
+            </svg>
+            <input type="search" placeholder="Search code, title, URL…" aria-label="Search links" x-model="query" />
+          </label>
+        </div>
+
+        <p class="empty" x-show="filtered.length === 0">
+          <span x-text="links.length === 0 ? 'No links yet — shorten your first URL above.' : 'No links match your search.'"></span>
+        </p>
+
+        <div class="link-list">
+          <template x-for="link in filtered" :key="link.code">
+            <article class="card link-row">
+              <div class="link-info">
+                <div class="link-titleline">
+                  <a class="code" :href="link.short_url" target="_blank" rel="noopener" x-text="'/' + link.code"></a>
+                  <span class="pill pill-clicks" x-text="link.click_count + (link.click_count === 1 ? ' click' : ' clicks')"></span>
+                </div>
+                <p class="link-title" x-show="link.title" x-text="link.title"></p>
+                <a class="link-target" :href="link.target_url" target="_blank" rel="noopener noreferrer" x-text="link.target_url"></a>
+              </div>
+              <div class="link-side">
+                <span class="date" x-text="formatDate(link.created_at)"></span>
+                <div class="row-actions">
+                  <button class="icon-btn" type="button" @click="copy(link.short_url)">Copy</button>
+                  <button class="icon-btn danger" type="button" @click="remove(link)">Delete</button>
+                </div>
+              </div>
+            </article>
+          </template>
+        </div>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <span>Single binary · one SQLite file · zero frontend build</span>
+    </footer>
+
+    <div class="toast" role="status" aria-live="polite" x-show="toast" x-transition.opacity.duration.200ms x-text="toast"></div>
+  </div>
+</body>
+</html>

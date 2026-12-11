@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Shortlink · Sign in</title>
+  <meta name="description" content="Sign in to the Shortlink admin dashboard." />
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/static/css/app.css" />
+  <script defer src="/static/js/app.js"></script>
+  <script defer src="/static/vendor/alpine.min.js"></script>
+</head>
+<body class="login-body">
+  <div class="login-wrap" x-data="login()" x-cloak>
+    <main class="card login-card">
+      <a class="brand" href="/">
+        <span class="brand-mark" aria-hidden="true">↗</span>
+        <span>shortlink</span>
+      </a>
+
+      <div class="login-head">
+        <h1>Welcome back</h1>
+        <p>Sign in with the admin password to manage your links.</p>
+      </div>
+
+      <form class="login-form" @submit.prevent="submit()">
+        <label class="field">
+          <span>Admin password</span>
+          <input
+            type="password"
+            x-model="password"
+            placeholder="••••••••"
+            autocomplete="current-password"
+            autofocus
+            required
+          />
+        </label>
+        <button class="btn btn-primary btn-block" type="submit" :disabled="busy">
+          <span x-text="busy ? 'Signing in…' : 'Sign in'"></span>
+        </button>
+      </form>
+
+      <p class="alert" role="alert" x-show="error" x-text="error"></p>
+
+      <p class="hint">Dev default: <code>admin</code>. Set <code>ADMIN_PASSWORD</code> to change it.</p>
+    </main>
+
+    <p class="login-foot">Built with Go, SQLite &amp; Alpine.js</p>
+  </div>
+</body>
+</html>
